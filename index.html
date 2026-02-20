@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>เกมหลบสิ่งกีดขวาง - โดย ชลธร นิโรรัมย์</title>
+    <style>
+        :root {
+            --primary-color: #2ecc71;
+            --bg-dark: #1a1a2e;
+            --panel-bg: #16213e;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100 vh;
+            background: var(--bg-dark);
+            color: white;
+            font-family: 'Sarabun', 'Tahoma', sans-serif;
+            overflow: hidden;
+        }
+
+        #gameContainer {
+            position: relative;
+            text-align: center;
+        }
+
+        /* หน้าแรก (Start Screen) */
+        #startScreen {
+            background: var(--panel-bg);
+            padding: 50px;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            border: 2px solid var(--primary-color);
+        }
+
+        h1 { color: var(--primary-color); margin-bottom: 10px; }
+        h2 { color: #f1c40f; font-weight: normal; margin-top: 0; }
+
+        button {
+            padding: 15px 40px;
+            font-size: 22px;
+            cursor: pointer;
+            background: var(--primary-color);
+            color: white;
+            border: none;
+            border-radius: 50px;
+            transition: 0.3s;
+            font-weight: bold;
+            box-shadow: 0 5px 15px rgba(46, 204, 113, 0.4);
+        }
+
+        button:hover {
+            transform: translateY(-3px) scale(1.05);
+            background: #27ae60;
+        }
+
+        /* ส่วนของเกม */
+        canvas {
+            display: none;
+            background: #243447;
+            border-bottom: 5px solid #2ecc71;
+            box-shadow: 0 0 20px rgba(0,0,0,0.3);
+            border-radius: 8px;
+        }
+
+        #ui {
+            display: none;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .score-text { font-size: 24px; color: #f1c40f; }
+        .instructions { font-size: 14px; color: #bdc3c7; }
+    </style>
+</head>
+<body>
+
+    <div id="gameContainer">
+        <div id="startScreen">
+            <h1>เกมหลบสิ่งกีดขวาง</h1>
+            <h2>พัฒนาโดย: เด็กชายชลธร นิโรรัมย์</h2>
+            <p>วิธีเล่น: กดปุ่ม <b>Spacebar</b> เพื่อกระโดดหลบ</p>
+            <button onclick="startGame()">เริ่มสนุกกันเลย!</button>
+        </div>
+
+        <div id="ui">
+            <div class="score-text" id="scoreDisplay">คะแนน: 0</div>
+            <div class="instructions">ผู้เล่น: ชลธร | กด Spacebar เพื่อกระโดด</div>
+        </div>
+        <canvas id="gameCanvas"></canvas>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const startScreen = document.getElementById('startScreen');
+        const ui = document.getElementById('ui');
+        const scoreDisplay = document.getElementById('scoreDisplay');
+
+        canvas.width = 800;
+        canvas.height = 300;
+
+        let gameActive = false;
+        let score = 0;
+        let obstacles = [];
+        let obstacleTimer = 0;
+
+        // คุณสมบัติตัวละคร
+        const player = {
+            x: 80,
+            y: 240,
+            width: 45,
+            height: 45,
+            color: '#2ecc71',
+            dy: 0,
+            jumpForce: 13,
+            gravity: 0.7,
+            isGrounded: false
+        };
+
+        function startGame() {
+            startScreen.style.display = 'none';
+            ui.style.display = 'flex';
+            canvas.style.display = 'block';
+            gameActive = true;
+            score = 0;
+            obstacles = [];
+            requestAnimationFrame(update);
+        }
+
+        function createObstacle() {
+            if (obstacleTimer <= 0) {
+                const height = Math.random() * (60 - 30) + 30;
+                obstacles.push({
+                    x: canvas.width,
+                    y: canvas.height - height - 10,
+                    width: 30,
+                    height: height,
+                    color: '#e74c3c',
+                    speed: 5 + (score / 10) // เพิ่มความเร็วตามคะแนน
+                });
+                obstacleTimer = Math.random() * 70 + 40;
+            }
+            obstacleTimer--;
+        }
+
+        function update() {
+            if (!gameActive) return;
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // วาดพื้นหลัง/เส้นพื้น
+            ctx.strokeStyle = '#34495e';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(0, canvas.height - 10);
+            ctx.lineTo(canvas.width, canvas.height - 10);
+            ctx.stroke();
+
+            // ฟิสิกส์ตัวละคร
+            player.dy += player.gravity;
+            player.y += player.dy;
+
+            if (player.y + player.height > canvas.height - 10) {
+                player.y = canvas.height - 10 - player.height;
+                player.dy = 0;
+                player.isGrounded = true;
+            } else {
+                player.isGrounded = false;
+            }
+
+            // วาดตัวละคร (เพิ่มเงาให้นิดหน่อย)
+            ctx.fillStyle = player.color;
+            ctx.shadowBlur = 10;
+            ctx.shadowColor = player.color;
+            ctx.fillRect(player.x, player.y, player.width, player.height);
+            ctx.shadowBlur = 0; // ปิดเงาเพื่อไม่ให้กระทบส่วนอื่น
+
+            // จัดการสิ่งกีดขวาง
+            createObstacle();
+            obstacles.forEach((obs, index) => {
+                obs.x -= obs.speed;
+                ctx.fillStyle = obs.color;
+                ctx.fillRect(obs.x, obs.y, obs.width, obs.height);
+
+                // ตรวจสอบการชน
+                if (
+                    player.x < obs.x + obs.width &&
+                    player.x + player.width > obs.x &&
+                    player.y < obs.y + obs.height &&
+                    player.y + player.height > obs.y
+                ) {
+                    gameOver();
+                }
+
+                // นับคะแนน
+                if (obs.x + obs.width < 0) {
+                    obstacles.splice(index, 1);
+                    score++;
+                    scoreDisplay.innerText = "คะแนน: " + score;
+                }
+            });
+
+            requestAnimationFrame(update);
+        }
+
+        function gameOver() {
+            gameActive = false;
+            alert("จบเกม!\nคะแนนที่ เด็กชายชลธร ทำได้คือ: " + score);
+            location.reload();
+        }
+
+        // ปุ่มควบคุม
+        window.addEventListener('keydown', (e) => {
+            if ((e.code === 'Space' || e.code === 'ArrowUp') && player.isGrounded && gameActive) {
+                player.dy = -player.jumpForce;
+            }
+        });
+
+        // รองรับการทัชหน้าจอ (สำหรับมือถือ)
+        window.addEventListener('touchstart', () => {
+            if (player.isGrounded && gameActive) {
+                player.dy = -player.jumpForce;
+            }
+        });
+    </script>
+</body>
+</html>
